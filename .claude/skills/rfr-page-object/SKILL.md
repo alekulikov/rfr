@@ -36,7 +36,10 @@ description: Создание и изменение Page Object и компон�
 - Все локаторы — поля `private final Locator`, которые инициализируются в конструкторе из `page`.
   Если локатор зависит от параметра (строка таблицы по имени пользователя), в поле храни базовый локатор,
   а в методе уточняй его: `rows.filter(new Locator.FilterOptions().setHasText(username))`.
-  Новые локаторы из `page` внутри методов не создавай.
+  Новые локаторы из `page` внутри методов не создавай. Единственное исключение — внутренний локатор
+  `setHas` / `setHasNot`: он описывает потомка, зависит от параметра и не может быть полем, поэтому его создают
+  из `page` прямо внутри `filter`:
+  `options.filter(new Locator.FilterOptions().setHas(page.getByRole(AriaRole.IMG, new Page.GetByRoleOptions().setName(country).setExact(true))))`.
 - Компонент подключается полем `private final Header header;` (создаётся в конструкторе `new Header(page)`)
   и открывается тесту геттером `public Header header() { return header; }`. Это единственный вид метода,
   который возвращает не `this` и не новую страницу. Геттер компонента не помечается `@Step`:
@@ -48,6 +51,20 @@ description: Создание и изменение Page Object и компон�
 По убыванию предпочтения: `getByRole` с именем → `getByLabel` / `getByPlaceholder` → `getByText` → `getByTestId` → CSS.
 Учитывай особенности, найденные при исследовании (`docs/exploration/l01/README.md`): у поля пароля в `rfr-auth`
 доступное имя «Password Show password», поэтому его ищут по подсказке `getByPlaceholder("Type your password")`.
+
+- Если `getByRole` с именем не находит элемент или находит несколько, не спускайся к тексту сразу: узнай
+  фактическое доступное имя элемента и роли его потомков. Часто точное имя есть у потомка — тогда уточняй базовый
+  локатор фильтром `filter(new Locator.FilterOptions().setHas(...))`, передавая в `setHas` самого потомка
+  с ролью и точным именем. Пример: имя опции MUI Select состоит из `alt` флажка и текста («France France»), поэтому
+  опцию находят по флажку внутри неё:
+  `options.filter(new Locator.FilterOptions().setHas(page.getByRole(AriaRole.IMG, new Page.GetByRoleOptions().setName(country).setExact(true))))`.
+  Внутренний локатор `setHas` создавай из `page` и начинай с роли потомка: Playwright ищет его среди потомков
+  внешнего элемента, поэтому цепочка, начатая от базового (`options.getByRole(AriaRole.IMG, …)`), превращается
+  в «опцию внутри опции», никогда не совпадает, и шаг падает по таймауту.
+  `getByText` и `setHasText` — только если ни у элемента, ни у потомков нет роли с именем (строка таблицы).
+- CSS — последний выбор, когда у элемента нет ни имени, ни метки, ни текста. Бери стабильный глобальный класс
+  библиотеки компонентов (`MuiAvatar-img`), а не сгенерированный (`css-1su80sj`). Если такой же элемент есть
+  в шапке или меню, ограничь поиск landmark: `page.getByRole(AriaRole.MAIN).locator(".MuiAvatar-img")`.
 
 ## Правила методов
 
@@ -66,8 +83,15 @@ description: Создание и изменение Page Object и компон�
 
 - Все проверки живут в PO или компоненте, в методах с именем `checkThat...`
   (`checkThatRegistrationSucceeded`, `checkThatFriendIsListed(String username)`).
+- У действия, которое отправляет данные (Save, Sign up, Send), есть парная `checkThat...` по сообщению об успехе
+  (`submit()` → `checkThatRegistrationSucceeded()`, `save()` → `checkThatProfileIsUpdated()`). Это единственный
+  разрешённый способ дождаться сохранения: ждать ответ GraphQL в PO нельзя, а без такой проверки перезагрузка
+  обгонит запрос. В тесте она идёт сразу после действия: сообщение об успехе живёт несколько секунд.
 - Внутри — только web-first assertions Playwright: `assertThat(locator).isVisible()`, `.hasText(...)`,
   `.hasCount(...)`, `assertThat(page).hasURL(...)` (`com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat`).
+- Проверка подтверждает состояние, ради которого выполнялось действие, а не только видимость: у поля — значение
+  (`hasValue`), у выпадающего списка — выбранная опция, у загруженной картинки — `src`
+  (`hasAttribute("src", Pattern.compile("^data:image/.+"))`). `isVisible()` — дополнение к такой проверке.
 - Никакой логики: без `if`, циклов, вычислений, `try/catch`, ожиданий и чтения значений (`textContent()`, `isVisible()`).
   Допустимо только уточнить локатор поля (`filter`) и вызвать assertion.
 - Метод проверки тоже помечен `@Step` и возвращает `this`.
@@ -83,7 +107,8 @@ PO работает только с `Page` и `Locator`. Запрещено:
 - генерация тестовых данных, случайные значения, логирование;
 - `Thread.sleep`, `page.waitForTimeout` и любые паузы;
 - любые другие зависимости, кроме `Page`, `Locator`, `AriaRole` и опций Playwright, `PlaywrightAssertions`, `@Step`
-  и `TestConfig` (только для `URL`).
+  и `TestConfig` (только для `URL`). `java.nio.file.Path` и `java.util.regex.Pattern` допустимы только
+  как аргументы `setInputFiles` и `hasAttribute`.
 
 Подготовка данных, работа с API и базой — забота теста и отдельных клиентов, а не PO.
 
@@ -214,10 +239,15 @@ public final class Header {
 
 - [ ] Класс `public final`, без `extends`, лежит в `ui/page` или `ui/component`.
 - [ ] У страницы есть `public static final String URL` и `open()`, если на неё разрешён прямой переход; остальные поля `private final`.
-- [ ] Конструктор принимает только `Page`; все локаторы — поля, созданные в конструкторе.
+- [ ] Конструктор принимает только `Page`; все локаторы — поля, созданные в конструкторе, кроме внутреннего
+      локатора `setHas` / `setHasNot`.
+- [ ] Текст и CSS — только когда не подошли роль с именем и метка; в CSS стабильный глобальный класс библиотеки
+  (`MuiAvatar-img`), без сгенерированных `css-…`.
 - [ ] Каждый публичный метод, кроме геттеров компонентов, помечен `@Step` с текстом на русском, без паролей в тексте.
 - [ ] Действия возвращают `this` или новую страницу; доступ к компоненту — единственное исключение.
 - [ ] Проверки только в `checkThat...`, внутри только web-first assertions.
+- [ ] У действий, отправляющих данные, есть парная `checkThat...` по сообщению об успехе.
+- [ ] Проверки подтверждают состояние (значение, выбранная опция, атрибут), а не только видимость.
 - [ ] Для связанных действий есть бизнес-метод (`fill...Form`, `signIn`).
 - [ ] Нет сети, базы, файлов, пауз, случайных данных и комментариев.
 - [ ] `./gradlew :rfr-e2e:compileTestJava` проходит.
