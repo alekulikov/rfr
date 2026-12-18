@@ -21,12 +21,13 @@ Stack: Java 25 toolchain, Gradle 9.7.1 wrapper, Spring Boot 4.1.1 (Jackson 3, pa
 
 ## Commands
 
-Local environment (order matters: `rfr-api` fetches the issuer's JWKS from `rfr-auth`):
+Local environment (when started separately, order matters: `rfr-api` fetches the issuer's JWKS from `rfr-auth` at startup and fails if it is not up yet):
 
 ```bash
-bash localenv.sh                    # MySQL 8.4 in Docker on 3306, root/secret. Warning: stops and removes ALL Docker containers
-./gradlew :rfr-auth:bootRun         # 9001
-./gradlew :rfr-api:bootRun          # 8081
+bash localenv.sh                    # = `docker compose up -d --wait`: MySQL 8.4 on 3306, root/secret via docker-compose.yml, blocks until the healthcheck passes. Stop: docker compose down
+./gradlew runAll                    # both backends at once: parallel (org.gradle.parallel=true in gradle.properties), rfr-api starts only after rfr-auth listens on 9001; Ctrl+C stops both
+./gradlew :rfr-auth:bootRun         # 9001 (alone)
+./gradlew :rfr-api:bootRun          # 8081 (alone; needs rfr-auth already running)
 cd rfr-gql-client && npm i && npm run dev   # 3001
 bash ports.sh                       # kill -9 whatever listens on 9001, 8081, 3001
 ```
@@ -35,6 +36,7 @@ Build and tests:
 
 ```bash
 ./gradlew build                                  # all Gradle modules
+./gradlew e2e                                    # all E2E tests (= :rfr-e2e:test); re-runs every time, -Drfr.* passes through; no --tests here, use :rfr-e2e:test --tests for a subset
 ./gradlew :rfr-api:generateJava                  # regenerate GraphQL model from the schema (runs on compile anyway)
 ./gradlew :rfr-e2e:test                          # E2E tests (needs the whole stack running)
 ./gradlew :rfr-e2e:test --tests 'io.student.rangiffler.test.auth.LoginTest'      # one class
