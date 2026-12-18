@@ -38,6 +38,49 @@ configure([project(':rfr-api'), project(':rfr-auth')]) {
     }
 }
 
+def rfrApi = project(':rfr-api')
+
+rfrApi.tasks.register('waitForAuth') {
+    group = 'application'
+    description = 'Waits until rfr-auth accepts TCP connections on port 9001'
+    doLast {
+        def deadline = System.currentTimeMillis() + 120_000
+        while (true) {
+            try {
+                new Socket().withCloseable { it.connect(new InetSocketAddress('localhost', 9001), 1000) }
+                break
+            } catch (IOException e) {
+                if (System.currentTimeMillis() >= deadline) {
+                    throw new GradleException('rfr-auth is not listening on port 9001 after 120 s', e)
+                }
+                Thread.sleep(1000)
+            }
+        }
+    }
+}
+
+rfrApi.tasks.matching { it.name == 'bootRun' }.configureEach { mustRunAfter ':rfr-api:waitForAuth' }
+
+project(':rfr-e2e').tasks.named('test') { outputs.upToDateWhen { false } }
+
+tasks.register('runAll') {
+    group = 'application'
+    description = 'Runs rfr-auth and rfr-api backends together; rfr-api starts once rfr-auth listens on 9001'
+    dependsOn ':rfr-auth:bootRun', ':rfr-api:waitForAuth', ':rfr-api:bootRun'
+}
+
+tasks.register('e2e') {
+    group = 'verification'
+    description = 'Runs all tests in rfr-e2e'
+    dependsOn ':rfr-e2e:test'
+}
+
+gradle.taskGraph.whenReady { graph ->
+    if (graph.hasTask(':runAll') && !gradle.startParameter.isParallelProjectExecutionEnabled()) {
+        throw new GradleException('runAll needs parallel execution: keep org.gradle.parallel=true in gradle.properties or pass --parallel')
+    }
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.compilerArgs.add('-parameters')
