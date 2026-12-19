@@ -44,14 +44,14 @@ rfrApi.tasks.register('waitForAuth') {
     group = 'application'
     description = 'Waits until rfr-auth accepts TCP connections on port 9001'
     doLast {
-        def deadline = System.currentTimeMillis() + 120_000
+        def deadline = System.currentTimeMillis() + 300_000
         while (true) {
             try {
                 new Socket().withCloseable { it.connect(new InetSocketAddress('localhost', 9001), 1000) }
                 break
             } catch (IOException e) {
                 if (System.currentTimeMillis() >= deadline) {
-                    throw new GradleException('rfr-auth is not listening on port 9001 after 120 s', e)
+                    throw new GradleException('rfr-auth is not listening on port 9001 after 300 s', e)
                 }
                 Thread.sleep(1000)
             }
