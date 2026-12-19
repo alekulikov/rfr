@@ -17,6 +17,7 @@ E2E-тесты Rangiffler на JUnit 6 + Playwright Java + Allure 3: Page Object
 ./gradlew :rfr-e2e:test --tests '*LoginTest.letsExistingUserSignIn'   # один метод
 ./gradlew :rfr-e2e:allureReport                        # отчёт из накопленных build/allure-results
 ./gradlew :rfr-e2e:allureServe                         # отчёт через локальный сервер Allure
+./gradlew :rfr-e2e:installPlaywright                    # Playwright CLI install chromium; аргументы CLI — через -PplaywrightArgs
 ```
 
 - `e2e` и `e2eReport` объявлены в корневом `build.gradle`. Это обычные задачи, а не `Test`, поэтому `--tests` с ними
@@ -44,3 +45,7 @@ E2E-тесты Rangiffler на JUnit 6 + Playwright Java + Allure 3: Page Object
   наверх, она строила бы отчёт после каждого прогона, включая одиночные тесты.
 - При упавших тестах `./gradlew e2eReport` завершается с ошибкой (`Execution failed for task ':rfr-e2e:test'`) —
   это ожидаемо, отчёт при этом построен.
+- `installPlaywright` — вызов CLI Playwright (`com.microsoft.playwright.CLI`) из `testRuntimeClasspath`; по умолчанию
+  `install chromium`, в CI — `-PplaywrightArgs="install --with-deps chromium"` (ставит и системные библиотеки Ubuntu
+  через sudo). Без него браузеры всё равно скачиваются при первом `Playwright.create()`, но все три; в CI это отключено
+  переменной `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD`, поэтому ставится только Chromium.

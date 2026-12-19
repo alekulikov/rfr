@@ -54,6 +54,14 @@ tasks.named('allureReport') {
     clean.set(true)
 }
 
+tasks.register('installPlaywright', JavaExec) {
+    group = 'verification'
+    description = 'Runs the Playwright CLI with arguments from -PplaywrightArgs (default: install chromium)'
+    classpath = configurations.testRuntimeClasspath
+    mainClass = 'com.microsoft.playwright.CLI'
+    args = (project.findProperty('playwrightArgs') ?: 'install chromium').toString().split(' ').toList()
+}
+
 test {
     useJUnitPlatform()
     systemProperties System.properties.findAll { it.key.toString().startsWith('rfr.') }
