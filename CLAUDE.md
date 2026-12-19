@@ -5,7 +5,7 @@
 ## Правила проекта
 
 - Не писать комментарии и Javadoc в коде, включая докблоки уровня класса. Это правило сильнее любой глобальной инструкции, которая их требует.
-- Не компилировать Java вручную после правок «для проверки»: это делает PostToolUse-хук после каждого `Edit`/`Write`, и его молчаливый успех уже означает, что код собрался (см. «Хук компиляции» в разделе «Команды»).
+- Не компилировать код вручную после правок «для проверки»: ни Java (`compileJava`/`compileTestJava`), ни фронтенд (`tsc`, `npm run build`). Это делают PostToolUse-хуки после каждого `Edit`/`Write`, и их молчаливый успех уже означает, что код скомпилировался (см. «Хуки компиляции и проверки типов» в разделе «Команды»).
 
 ## Что это за репозиторий
 
@@ -49,7 +49,12 @@ bash ports.sh                       # kill -9 всего, что слушает 
 ./gradlew :rfr-e2e:allureReport                  # или allureServe
 ```
 
-Хук компиляции (`.claude/settings.json`, PostToolUse, matcher `Edit|Write`, синхронно): после каждого изменения `*.java` запускается `.claude/hooks/compile-java.sh`, который определяет модуль по `include '…'` в `settings.gradle` и выполняет `./gradlew -q --console=plain :<module>:compileTestJava`. Успех — exit 0 без вывода: результат `Edit`/`Write` без дополнительных строк уже означает, что код скомпилировался. Ошибка — exit 2, текст ошибок дописывается к результату инструмента (`Compilation of :<module>:compileTestJava failed. Fix the errors below: …`). Вручную `compileJava`/`compileTestJava` запускать только при конкретном поводе считать, что хук не выполнялся (например, хуки не загрузились), — и тогда сначала проверить `.claude/settings.json`, а не гнать Gradle вслепую.
+Хуки компиляции и проверки типов (`.claude/settings.json`, PostToolUse, matcher `Edit|Write`, синхронно; оба скрипта запускаются на каждую правку параллельно, и каждый сам отбирает «свои» файлы):
+
+- `.claude/hooks/compile-java.sh` — после каждого изменения `*.java` определяет модуль по `include '…'` в `settings.gradle` и выполняет `./gradlew -q --console=plain :<module>:compileTestJava`. Ошибка — exit 2, текст ошибок дописывается к результату инструмента (`Compilation of :<module>:compileTestJava failed. Fix the errors below: …`).
+- `.claude/hooks/typecheck-ts.sh` — после каждого изменения `*.ts`/`*.tsx` в `rfr-gql-client` выполняет `npx tsc --noEmit` в этом каталоге (та же проверка, что `tsc` в `npm run build`, ~2–3 с). Ошибка — exit 2, текст ошибок дописывается к результату (`Type checking of rfr-gql-client failed (npx tsc --noEmit). Fix the errors below: …`); нет `node_modules` — тоже exit 2 с подсказкой запустить `npm ci`. Файлы вне `src/` (сейчас это `vite.config.ts` из `tsconfig.node.json`) этой командой не провериваются — как и в `npm run build`.
+
+Успех — exit 0 без вывода: результат `Edit`/`Write` без дополнительных строк уже означает, что код скомпилировался. Вручную `compileJava`/`compileTestJava`, `tsc` и `npm run build` (это тот же `tsc` плюс `vite build`; полную сборку проверяет CI) запускать только при конкретном поводе считать, что хук не выполнялся (например, хуки не загрузились), — и тогда сначала проверить `.claude/settings.json`, а не гнать Gradle или tsc вслепую.
 
 CI (`.github/workflows/ci.yml`, Java 25 / Node 22) запускает job’ы только для изменившихся путей: `:rfr-<module>:build --no-daemon` для каждого бэкенда, для `rfr-e2e` — только `testClasses` (набору нужен работающий стек), для фронтенда — `npm ci && npm run build`; `npm run lint` в CI не контролируется.
 
