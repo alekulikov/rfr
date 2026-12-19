@@ -75,6 +75,13 @@ tasks.register('e2e') {
     dependsOn ':rfr-e2e:test'
 }
 
+tasks.register('e2eReport') {
+    group = 'verification'
+    description = 'Runs all tests in rfr-e2e and builds the Allure report afterwards, even when tests fail'
+    dependsOn 'e2e'
+    project(':rfr-e2e').tasks.named('test') { finalizedBy ':rfr-e2e:allureReport' }
+}
+
 gradle.taskGraph.whenReady { graph ->
     if (graph.hasTask(':runAll') && !gradle.startParameter.isParallelProjectExecutionEnabled()) {
         throw new GradleException('runAll needs parallel execution: keep org.gradle.parallel=true in gradle.properties or pass --parallel')

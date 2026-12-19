@@ -50,6 +50,10 @@ allure {
     }
 }
 
+tasks.named('allureReport') {
+    clean.set(true)
+}
+
 test {
     useJUnitPlatform()
     systemProperties System.properties.findAll { it.key.toString().startsWith('rfr.') }
