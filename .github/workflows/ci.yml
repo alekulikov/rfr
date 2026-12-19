@@ -9,7 +9,48 @@ permissions:
   contents: read
 
 jobs:
-  gradle:
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      rfr_auth: ${{ steps.filter.outputs.rfr_auth }}
+      rfr_api: ${{ steps.filter.outputs.rfr_api }}
+      rfr_e2e: ${{ steps.filter.outputs.rfr_e2e }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          filters: |
+            common: &common
+              - build.gradle
+              - settings.gradle
+              - gradle.properties
+              - gradle/**
+              - .github/workflows/ci.yml
+            rfr_auth:
+              - *common
+              - rfr-auth/build.gradle
+              - rfr-auth/src/**
+            rfr_api:
+              - *common
+              - rfr-api/build.gradle
+              - rfr-api/src/**
+            rfr_e2e:
+              - *common
+              - rfr-e2e/build.gradle
+              - rfr-e2e/src/**
+            frontend:
+              - *common
+              - rfr-gql-client/**
+
+  rfr-auth:
+    needs: changes
+    if: needs.changes.outputs.rfr_auth == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -18,9 +59,37 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: gradle
-      - run: ./gradlew :rfr-auth:build :rfr-api:build :rfr-e2e:testClasses --no-daemon
+      - run: ./gradlew :rfr-auth:build --no-daemon
+
+  rfr-api:
+    needs: changes
+    if: needs.changes.outputs.rfr_api == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+      - run: ./gradlew :rfr-api:build --no-daemon
+
+  rfr-e2e:
+    needs: changes
+    if: needs.changes.outputs.rfr_e2e == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+      - run: ./gradlew :rfr-e2e:testClasses --no-daemon
 
   frontend:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
