@@ -23,7 +23,7 @@ Rangiffler: приложение о путешествиях с фотограф
 - [`rfr-auth/CLAUDE.md`](rfr-auth/CLAUDE.md) — задачи Gradle, цепочки фильтров безопасности, OAuth-клиент и токены, регистрация, схема БД, шаблоны, заметки по spring-mcp.
 - [`rfr-api/CLAUDE.md`](rfr-api/CLAUDE.md) — задачи Gradle, codegen GraphQL и сгенерированная модель, разделение реального и mock, правила работы с данными, контракт JWT, сообщения об ошибках, заметки по spring-mcp.
 - [`rfr-gql-client/CLAUDE.md`](rfr-gql-client/CLAUDE.md) — команды npm и конфигурация, маршруты и сессия (PKCE, localStorage, logout), хуки GraphQL и кэш, страницы и доступные имена, контракт с `rfr-e2e`.
-- [`rfr-e2e/CLAUDE.md`](rfr-e2e/CLAUDE.md) — команды запуска тестов и отчётов, Allure 3 (результаты, отчёт, финализатор `e2eReport`), установка браузеров Playwright.
+- [`rfr-e2e/CLAUDE.md`](rfr-e2e/CLAUDE.md) — команды запуска тестов и отчётов и установка браузеров Playwright, состав набора и параллельный запуск, фикстуры в обеих схемах и их уборка, ключи `rfr.*` (`TestConfig`), Allure 3 (результаты, отчёт, финализатор `e2eReport`).
 
 Стек: Java 25 (toolchain), Gradle 9.7.1 (wrapper), Spring Boot 4.1.1, MySQL 8.4, Lombok.
 
@@ -65,9 +65,4 @@ SPA (`rfr-gql-client`) входит через `rfr-auth` и обращаетс�
 
 ### `rfr-e2e`
 
-- Тесты: `src/test/java/io/student/rangiffler/test` — `auth` (`LoginTest`, `LoginNegativeTest`, `RegistrationTest`) и `profile` (`ProfileTest`), все с `@Tag("deep")` (фильтрация по тегам в Gradle не настроена). Playwright подключается через `@UsePlaywright` (`com.microsoft.playwright.junit`), он инжектит параметр `Page`.
-- Тестовые пользователи: параметр `@User TestUser` (→ `UserExtension`) заставляет `UserFixture` через JDBC создать случайного пользователя в обеих схемах — `rangiffler-auth` (`user` + `authority`, пароль кодируется тем же делегирующим энкодером, что и сервис) и `rangiffler-api` (`user` со страной `ru`) — и удалить его после теста. JDBC — это Spring `JdbcClient` поверх HikariCP (`data/db/Databases`, `Jdbc`); SQL-шаблоны лежат в `src/test/resources/sql/{auth,api}`.
-- Page Object и компоненты: `ui/page`, `ui/component`; правила (приоритет локаторов, `checkThat…`, запрет сети и БД в Page Object) — в `.claude/skills/rfr-page-object/SKILL.md`.
-- Конфигурация: `config/TestConfig` читает системные свойства `rfr.<key>` или переменные окружения `RFR_<KEY>` — `front.url`, `auth.url`, `auth.jdbc.url`, `api.jdbc.url`, `db.username`, `db.password` (значения по умолчанию: localhost-URL, `root` / `secret`).
-- Отчёты: ткач AspectJ (weaver) подключён как `-javaagent`, поэтому `@Step` попадают в отчёт; результаты складываются в `rfr-e2e/build/allure-results` для `allureReport` / `allureServe`.
-- Параллельный запуск: `src/test/resources/junit-platform.properties` (сейчас выключен; при включении — фиксированный parallelism 3). Форматирование: `rfr-e2e/.editorconfig` (Java — 2 пробела, Gradle — 4, 120 колонок).
+E2E-набор работает против того же стенда: страницы SPA — через `rfr-gql-client` (`front.url`), регистрация — через страницу `rfr-auth` (`auth.url`), тестовые пользователи — через JDBC напрямую в обе схемы (`rangiffler-auth`, `rangiffler-api`). Тесты, фикстуры и их уборка, ключи `rfr.*`, параллельный запуск, форматирование, отчёты Allure — в `rfr-e2e/CLAUDE.md`.
