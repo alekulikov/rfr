@@ -9,89 +9,57 @@ import io.student.rangiffler.ui.page.ProfilePage;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-import java.net.URISyntaxException;
-import java.net.URL;
-import java.nio.file.Path;
-import java.util.Objects;
-
 @Tag("deep")
 @UsePlaywright
-final class ProfileTest {
+public class ProfileTest {
 
   @Test
-  void savesEachFieldAndReadsItAfterReload(@User TestUser user, Page page) {
-    Path avatar = classpathFile("img/avatar.png");
-    String firstName = "Ivan";
-    String surname = "Petrov";
-    String location = "Germany";
-    openProfileAs(page, user)
-        .fillProfileForm(firstName, surname, location)
-        .setAvatar(avatar)
+  void letsUserSaveProfileFieldsAndReadThemAfterReload(@User TestUser user, Page page) {
+    openProfile(user, page)
+        .setAvatar(user.avatar())
+        .checkThatAvatarIs(user.avatarDataUrl())
+        .fillProfileForm(user.firstName(), user.surname(), "Germany")
         .save()
-        .checkThatProfileIsUpdated()
+        .checkThatProfileIsSaved()
         .reload()
-        .checkThatUsernameIs(user.username())
-        .checkThatFirstNameIs(firstName)
-        .checkThatSurnameIs(surname)
-        .checkThatLocationIs(location)
-        .checkThatAvatarIsSet();
+        .checkThatOpenedFor(user.username())
+        .checkThatProfileContains(user.firstName(), user.surname(), "Germany", user.avatarDataUrl());
   }
 
   @Test
-  void restoresSavedValuesAfterReset(@User TestUser user, Page page) {
-    Path avatar = classpathFile("img/avatar.png");
-    String firstName = "Ivan";
-    String surname = "Petrov";
-    String location = "Germany";
-    String unsavedFirstName = "Lev";
-    String unsavedSurname = "Tolstoy";
-    String unsavedLocation = "Spain";
-    ProfilePage profile = openProfileAs(page, user);
-    profile.fillProfileForm(firstName, surname, location)
+  void letsUserRestoreSavedValuesWithReset(@User TestUser user, Page page) {
+    TestUser unsaved = TestUser.random().withAvatar("img/other-avatar.png");
+    openProfile(user, page)
+        .setAvatar(user.avatar())
+        .checkThatAvatarIs(user.avatarDataUrl())
+        .fillProfileForm(user.firstName(), user.surname(), "Germany")
         .save()
-        .checkThatProfileIsUpdated();
-    profile.fillProfileForm(unsavedFirstName, unsavedSurname, unsavedLocation)
-        .setAvatar(avatar)
-        .checkThatFirstNameIs(unsavedFirstName)
-        .checkThatSurnameIs(unsavedSurname)
-        .checkThatLocationIs(unsavedLocation)
-        .checkThatAvatarIsSet()
+        .checkThatProfileIsSaved()
+        .setAvatar(unsaved.avatar())
+        .checkThatAvatarIs(unsaved.avatarDataUrl())
+        .fillProfileForm(unsaved.firstName(), unsaved.surname(), "France")
         .reset()
-        .checkThatFirstNameIs(firstName)
-        .checkThatSurnameIs(surname)
-        .checkThatLocationIs(location)
-        .checkThatAvatarIsNotSet();
+        .checkThatProfileContains(user.firstName(), user.surname(), "Germany", user.avatarDataUrl());
   }
 
   @Test
-  void changesCountryAndReadsItAfterReload(@User TestUser user, Page page) {
-    String defaultLocation = "Russian Federation";
-    String newLocation = "France";
-    openProfileAs(page, user)
-        .checkThatLocationIs(defaultLocation)
-        .setLocation(newLocation)
+  void letsUserChangeLocation(@User TestUser user, Page page) {
+    openProfile(user, page)
+        .checkThatLocationIs(user.location())
+        .setLocation("Germany")
         .save()
-        .checkThatProfileIsUpdated()
+        .checkThatProfileIsSaved()
         .reload()
-        .checkThatLocationIs(newLocation);
+        .checkThatOpenedFor(user.username())
+        .checkThatLocationIs("Germany");
   }
 
-  private static ProfilePage openProfileAs(Page page, TestUser user) {
+  private ProfilePage openProfile(TestUser user, Page page) {
     return new LandingPage(page)
         .open()
-        .login()
+        .goToLogin()
         .signIn(user.username(), user.password())
-        .checkThatMainElementsVisible()
         .header()
         .goToProfile();
-  }
-
-  private static Path classpathFile(String name) {
-    URL resource = ProfileTest.class.getClassLoader().getResource(name);
-    try {
-      return Path.of(Objects.requireNonNull(resource, "Classpath resource not found: " + name).toURI());
-    } catch (URISyntaxException e) {
-      throw new IllegalStateException(String.format("Cannot convert classpath resource %s to a path", name), e);
-    }
   }
 }

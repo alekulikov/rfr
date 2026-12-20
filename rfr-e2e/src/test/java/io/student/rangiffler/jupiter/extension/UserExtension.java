@@ -1,23 +1,20 @@
 package io.student.rangiffler.jupiter.extension;
 
+import io.student.rangiffler.data.TestUser;
 import io.student.rangiffler.data.UserFixture;
 import io.student.rangiffler.jupiter.annotation.User;
-import io.student.rangiffler.data.TestUser;
 import org.junit.jupiter.api.extension.BeforeEachCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
 import org.junit.jupiter.api.extension.ParameterContext;
-import org.junit.jupiter.api.extension.ParameterResolutionException;
 import org.junit.jupiter.api.extension.ParameterResolver;
 
 import java.lang.reflect.Parameter;
 import java.util.stream.IntStream;
 
-import static io.student.rangiffler.utils.RandomDataUtils.randomPassword;
-import static io.student.rangiffler.utils.RandomDataUtils.randomUsername;
-
-public final class UserExtension implements BeforeEachCallback, ParameterResolver {
+public class UserExtension implements BeforeEachCallback, ParameterResolver {
 
   private static final ExtensionContext.Namespace NAMESPACE = ExtensionContext.Namespace.create(UserExtension.class);
+  private static final String USER_FIXTURE = "userFixture";
 
   @Override
   public void beforeEach(ExtensionContext context) {
@@ -25,26 +22,25 @@ public final class UserExtension implements BeforeEachCallback, ParameterResolve
     IntStream.range(0, parameters.length)
         .filter(index -> parameters[index].isAnnotationPresent(User.class))
         .forEach(index -> {
-          UserFixture fixture = new UserFixture(new TestUser(randomUsername(), randomPassword()));
-          context.getStore(NAMESPACE).put(index, fixture);
+          UserFixture fixture = new UserFixture(TestUser.random());
+          context.getStore(NAMESPACE).put(USER_FIXTURE + index, fixture);
           fixture.create();
         });
   }
 
   @Override
   public boolean supportsParameter(ParameterContext parameterContext, ExtensionContext extensionContext) {
-    return parameterContext.getParameter().getType() == TestUser.class
+    return extensionContext.getTestMethod()
+        .filter(parameterContext.getDeclaringExecutable()::equals)
+        .isPresent()
         && parameterContext.isAnnotated(User.class)
-        && extensionContext.getTestMethod().filter(parameterContext.getDeclaringExecutable()::equals).isPresent();
+        && parameterContext.getParameter().getType() == TestUser.class;
   }
 
   @Override
-  public TestUser resolveParameter(ParameterContext parameterContext, ExtensionContext extensionContext) {
-    UserFixture fixture = extensionContext.getStore(NAMESPACE).get(parameterContext.getIndex(), UserFixture.class);
-    if (fixture == null) {
-      throw new ParameterResolutionException(String.format(
-          "No user was created for parameter %d of %s", parameterContext.getIndex(), extensionContext.getRequiredTestMethod()));
-    }
-    return fixture.user();
+  public Object resolveParameter(ParameterContext parameterContext, ExtensionContext extensionContext) {
+    return extensionContext.getStore(NAMESPACE)
+        .get(USER_FIXTURE + parameterContext.getIndex(), UserFixture.class)
+        .user();
   }
 }

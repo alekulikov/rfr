@@ -36,10 +36,10 @@ description: Создание и изменение Page Object и компон�
 - Все локаторы — поля `private final Locator`, которые инициализируются в конструкторе из `page`.
   Если локатор зависит от параметра (строка таблицы по имени пользователя), в поле храни базовый локатор,
   а в методе уточняй его: `rows.filter(new Locator.FilterOptions().setHasText(username))`.
-  Новые локаторы из `page` внутри методов не создавай. Единственное исключение — внутренний локатор
-  `setHas` / `setHasNot`: он описывает потомка, зависит от параметра и не может быть полем, поэтому его создают
-  из `page` прямо внутри `filter`:
-  `options.filter(new Locator.FilterOptions().setHas(page.getByRole(AriaRole.IMG, new Page.GetByRoleOptions().setName(country).setExact(true))))`.
+  Если уточнение — не текст, а имя роли (опция MUI Select: `option` с `img` флага, `alt` = страна),
+  параметризованный `getByRole` с `setName(...)` создаётся в методе как внутренний локатор `filter(setHas(...))`:
+  `locationOptions.filter(new Locator.FilterOptions().setHas(page.getByRole(AriaRole.IMG, new Page.GetByRoleOptions().setName(location).setExact(true))))`.
+  Иначе новые локаторы из `page` внутри методов не создавай.
 - Компонент подключается полем `private final Header header;` (создаётся в конструкторе `new Header(page)`)
   и открывается тесту геттером `public Header header() { return header; }`. Это единственный вид метода,
   который возвращает не `this` и не новую страницу. Геттер компонента не помечается `@Step`:
@@ -52,12 +52,14 @@ description: Создание и изменение Page Object и компон�
 Учитывай особенности, найденные при исследовании (`docs/exploration/l01/README.md`): у поля пароля в `rfr-auth`
 доступное имя «Password Show password», поэтому его ищут по подсказке `getByPlaceholder("Type your password")`.
 
+- В `getByRole` с именем ставь `setExact(true)`: по умолчанию имя сравнивается как подстрока без учёта регистра,
+  поэтому `setName("India")` находит и «British Indian Ocean Territory», `setName("Profile")` — и «Profile settings»,
+  и проверка проходит на чужом элементе. Если с `exact` элемент не находится, не снимай его, а выясни
+  фактическое доступное имя — как, в следующем пункте.
 - Если `getByRole` с именем не находит элемент или находит несколько, не спускайся к тексту сразу: узнай
   фактическое доступное имя элемента и роли его потомков. Часто точное имя есть у потомка — тогда уточняй базовый
   локатор фильтром `filter(new Locator.FilterOptions().setHas(...))`, передавая в `setHas` самого потомка
-  с ролью и точным именем. Пример: имя опции MUI Select состоит из `alt` флажка и текста («France France»), поэтому
-  опцию находят по флажку внутри неё:
-  `options.filter(new Locator.FilterOptions().setHas(page.getByRole(AriaRole.IMG, new Page.GetByRoleOptions().setName(country).setExact(true))))`.
+  с ролью и точным именем (пример с опцией MUI Select — в «Правилах класса»).
   Внутренний локатор `setHas` создавай из `page` и начинай с роли потомка: Playwright ищет его среди потомков
   внешнего элемента, поэтому цепочка, начатая от базового (`options.getByRole(AriaRole.IMG, …)`), превращается
   в «опцию внутри опции», никогда не совпадает, и шаг падает по таймауту.
@@ -84,7 +86,7 @@ description: Создание и изменение Page Object и компон�
 - Все проверки живут в PO или компоненте, в методах с именем `checkThat...`
   (`checkThatRegistrationSucceeded`, `checkThatFriendIsListed(String username)`).
 - У действия, которое отправляет данные (Save, Sign up, Send), есть парная `checkThat...` по сообщению об успехе
-  (`submit()` → `checkThatRegistrationSucceeded()`, `save()` → `checkThatProfileIsUpdated()`). Это единственный
+  (`submit()` → `checkThatRegistrationSucceeded()`, `save()` → `checkThatProfileIsSaved()`). Это единственный
   разрешённый способ дождаться сохранения: ждать ответ GraphQL в PO нельзя, а без такой проверки перезагрузка
   обгонит запрос. В тесте она идёт сразу после действия: сообщение об успехе живёт несколько секунд.
 - Внутри — только web-first assertions Playwright: `assertThat(locator).isVisible()`, `.hasText(...)`,
@@ -139,12 +141,13 @@ public final class RegisterPage {
 
   public RegisterPage(Page page) {
     this.page = page;
-    this.usernameInput = page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Username"));
+    this.usernameInput = page.getByRole(
+        AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Username").setExact(true));
     this.passwordInput = page.getByPlaceholder("Type your password");
     this.passwordSubmitInput = page.getByPlaceholder("Repeat your password");
-    this.signUpButton = page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Sign up"));
+    this.signUpButton = page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Sign up").setExact(true));
     this.congratulation = page.getByText("Congratulations! You've registered!");
-    this.signInLink = page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Sign in"));
+    this.signInLink = page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Sign in").setExact(true));
   }
 
   @Step("Открыть страницу регистрации")
@@ -218,7 +221,7 @@ public final class Header {
 
   public Header(Page page) {
     this.page = page;
-    this.logoutButton = page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Logout"));
+    this.logoutButton = page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Logout").setExact(true));
   }
 
   @Step("Выйти из приложения")
@@ -241,8 +244,9 @@ public final class Header {
 - [ ] У страницы есть `public static final String URL` и `open()`, если на неё разрешён прямой переход; остальные поля `private final`.
 - [ ] Конструктор принимает только `Page`; все локаторы — поля, созданные в конструкторе, кроме внутреннего
       локатора `setHas` / `setHasNot`.
+- [ ] У каждого `getByRole` с именем стоит `setExact(true)`.
 - [ ] Текст и CSS — только когда не подошли роль с именем и метка; в CSS стабильный глобальный класс библиотеки
-  (`MuiAvatar-img`), без сгенерированных `css-…`.
+      (`MuiAvatar-img`), без сгенерированных `css-…`.
 - [ ] Каждый публичный метод, кроме геттеров компонентов, помечен `@Step` с текстом на русском, без паролей в тексте.
 - [ ] Действия возвращают `this` или новую страницу; доступ к компоненту — единственное исключение.
 - [ ] Проверки только в `checkThat...`, внутри только web-first assertions.

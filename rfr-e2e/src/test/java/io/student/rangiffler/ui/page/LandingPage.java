@@ -12,20 +12,28 @@ public final class LandingPage {
 
   private final Page page;
   private final Locator loginButton;
+  private final Locator registerLink;
 
   public LandingPage(Page page) {
     this.page = page;
-    this.loginButton = page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Login"));
+    this.loginButton = page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Login").setExact(true));
+    this.registerLink = page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Register").setExact(true));
   }
 
-  @Step("Открыть стартовую страницу")
+  @Step("Открыть гостевую страницу")
   public LandingPage open() {
     page.navigate(URL);
     return this;
   }
 
-  @Step("Нажать «Login»")
-  public LoginPage login() {
+  @Step("Перейти к регистрации по ссылке «Register»")
+  public RegisterPage goToRegister() {
+    registerLink.click();
+    return new RegisterPage(page);
+  }
+
+  @Step("Перейти ко входу по кнопке «Login»")
+  public LoginPage goToLogin() {
     loginButton.click();
     return new LoginPage(page);
   }

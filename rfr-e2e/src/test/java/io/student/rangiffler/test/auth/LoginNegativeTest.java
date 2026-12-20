@@ -5,33 +5,30 @@ import com.microsoft.playwright.junit.UsePlaywright;
 import io.student.rangiffler.data.TestUser;
 import io.student.rangiffler.jupiter.annotation.User;
 import io.student.rangiffler.ui.page.LandingPage;
+import io.student.rangiffler.utils.RandomDataUtils;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-import static io.student.rangiffler.utils.RandomDataUtils.randomPassword;
-import static io.student.rangiffler.utils.RandomDataUtils.randomUsername;
-
 @Tag("deep")
 @UsePlaywright
-final class LoginNegativeTest {
-
-  private static final String BAD_CREDENTIALS = "Bad credentials";
+public class LoginNegativeTest {
 
   @Test
-  void doesNotSignInWithWrongPassword(@User TestUser user, Page page) {
+  void rejectsWrongPassword(@User TestUser user, Page page) {
     new LandingPage(page)
         .open()
-        .login()
-        .signInWithInvalidCredentials(user.username(), user.password() + "wrong")
-        .checkThatErrorIs(BAD_CREDENTIALS);
+        .goToLogin()
+        .tryToSignIn(user.username(), RandomDataUtils.password())
+        .checkThatSignInFailed();
   }
 
   @Test
-  void doesNotSignInWithNonExistentUser(Page page) {
+  void rejectsNonExistentUser(Page page) {
+    TestUser user = TestUser.random();
     new LandingPage(page)
         .open()
-        .login()
-        .signInWithInvalidCredentials(randomUsername(), randomPassword())
-        .checkThatErrorIs(BAD_CREDENTIALS);
+        .goToLogin()
+        .tryToSignIn(user.username(), user.password())
+        .checkThatSignInFailed();
   }
 }
