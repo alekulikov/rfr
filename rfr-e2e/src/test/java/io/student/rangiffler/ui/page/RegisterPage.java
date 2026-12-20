@@ -22,12 +22,13 @@ public final class RegisterPage {
 
   public RegisterPage(Page page) {
     this.page = page;
-    this.usernameInput = page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Username"));
+    this.usernameInput = page.getByRole(
+        AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Username").setExact(true));
     this.passwordInput = page.getByPlaceholder("Type your password");
     this.passwordSubmitInput = page.getByPlaceholder("Repeat your password");
-    this.signUpButton = page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Sign up"));
+    this.signUpButton = page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Sign up").setExact(true));
     this.congratulation = page.getByText("Congratulations! You've registered!");
-    this.signInLink = page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Sign in"));
+    this.signInLink = page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Sign in").setExact(true));
   }
 
   @Step("Открыть страницу регистрации")
@@ -67,15 +68,16 @@ public final class RegisterPage {
     return this;
   }
 
+  @Step("Проверить, что регистрация прошла успешно")
+  public RegisterPage checkThatRegistrationSucceeded() {
+    assertThat(congratulation).isVisible();
+    assertThat(signInLink).isVisible();
+    return this;
+  }
+
   @Step("Перейти ко входу по ссылке «Sign in»")
   public LandingPage goToSignIn() {
     signInLink.click();
     return new LandingPage(page);
-  }
-
-  @Step("Проверить, что регистрация прошла успешно")
-  public RegisterPage checkThatRegistrationSucceeded() {
-    assertThat(congratulation).isVisible();
-    return this;
   }
 }

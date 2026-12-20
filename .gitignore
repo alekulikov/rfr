@@ -32,11 +32,13 @@ dist/
 .DS_Store
 Thumbs.db
 
-# Local agent notes
-AGENTS.md
-.agents/*
+# Local notes and research materials: only docs/lessons is committed
 docs/*
 !docs/lessons/
 
 # Playwright MCP snapshots and logs
 .playwright-mcp/
+
+# Agent tooling: AGENTS.md is a local symlink to CLAUDE.md
+AGENTS.md
+.agents/*

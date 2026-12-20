@@ -2,26 +2,25 @@ package io.student.rangiffler.test.auth;
 
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.junit.UsePlaywright;
-import io.student.rangiffler.jupiter.annotation.User;
 import io.student.rangiffler.data.TestUser;
+import io.student.rangiffler.jupiter.annotation.User;
 import io.student.rangiffler.ui.page.LandingPage;
-import io.student.rangiffler.ui.page.LoginPage;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 @Tag("deep")
 @UsePlaywright
-final class LoginTest {
+public class LoginTest {
 
   @Test
   void letsExistingUserSignIn(@User TestUser user, Page page) {
-    LoginPage login = new LandingPage(page)
+    new LandingPage(page)
         .open()
-        .login();
-    login.signIn(user.username(), user.password())
-        .checkThatMainElementsVisible()
+        .goToLogin()
+        .signIn(user.username(), user.password())
+        .checkThatPageIsOpened()
         .header()
         .goToProfile()
-        .checkThatUsernameIs(user.username());
+        .checkThatOpenedFor(user.username());
   }
 }
