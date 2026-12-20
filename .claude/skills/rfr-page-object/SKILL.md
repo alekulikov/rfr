@@ -91,6 +91,11 @@ description: Создание и изменение Page Object и компон�
   обгонит запрос. В тесте она идёт сразу после действия: сообщение об успехе живёт несколько секунд.
 - Внутри — только web-first assertions Playwright: `assertThat(locator).isVisible()`, `.hasText(...)`,
   `.hasCount(...)`, `assertThat(page).hasURL(...)` (`com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat`).
+- `assertThat(page).hasURL(...)` со строкой сравнивает адрес целиком, а не как подстроку: `hasURL(URL)` проходит
+  только при полном совпадении, а тот же `/register` из SPA открывается как `/register?theme=…` (`authUtils.ts`).
+  Поэтому строкой передавай ровно ожидаемый адрес, а если у адреса бывает переменная часть (query) — сравнивай
+  через `Pattern`: он исполняется в драйвере как JS-регулярка и ищет совпадение в любом месте строки, поэтому
+  `Pattern.quote` (`\Q…\E`) не работает, а полноту совпадения задают явные якоря `^…$`.
 - Проверка подтверждает состояние, ради которого выполнялось действие, а не только видимость: у поля — значение
   (`hasValue`), у выпадающего списка — выбранная опция, у загруженной картинки — `src`
   (`hasAttribute("src", Pattern.compile("^data:image/.+"))`). `isVisible()` — дополнение к такой проверке.
@@ -110,7 +115,7 @@ PO работает только с `Page` и `Locator`. Запрещено:
 - `Thread.sleep`, `page.waitForTimeout` и любые паузы;
 - любые другие зависимости, кроме `Page`, `Locator`, `AriaRole` и опций Playwright, `PlaywrightAssertions`, `@Step`
   и `TestConfig` (только для `URL`). `java.nio.file.Path` и `java.util.regex.Pattern` допустимы только
-  как аргументы `setInputFiles` и `hasAttribute`.
+  как аргументы `setInputFiles`, `hasAttribute` и `hasURL`.
 
 Подготовка данных, работа с API и базой — забота теста и отдельных клиентов, а не PO.
 

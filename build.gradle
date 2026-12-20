@@ -44,14 +44,14 @@ rfrApi.tasks.register('waitForAuth') {
     group = 'application'
     description = 'Waits until rfr-auth accepts TCP connections on port 9001'
     doLast {
-        def deadline = System.currentTimeMillis() + 120_000
+        def deadline = System.currentTimeMillis() + 300_000
         while (true) {
             try {
                 new Socket().withCloseable { it.connect(new InetSocketAddress('localhost', 9001), 1000) }
                 break
             } catch (IOException e) {
                 if (System.currentTimeMillis() >= deadline) {
-                    throw new GradleException('rfr-auth is not listening on port 9001 after 120 s', e)
+                    throw new GradleException('rfr-auth is not listening on port 9001 after 300 s', e)
                 }
                 Thread.sleep(1000)
             }
@@ -73,6 +73,13 @@ tasks.register('e2e') {
     group = 'verification'
     description = 'Runs all tests in rfr-e2e'
     dependsOn ':rfr-e2e:test'
+}
+
+tasks.register('e2eReport') {
+    group = 'verification'
+    description = 'Runs all tests in rfr-e2e and builds the Allure report afterwards, even when tests fail'
+    dependsOn 'e2e'
+    project(':rfr-e2e').tasks.named('test') { finalizedBy ':rfr-e2e:allureReport' }
 }
 
 gradle.taskGraph.whenReady { graph ->

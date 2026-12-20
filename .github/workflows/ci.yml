@@ -76,8 +76,23 @@ jobs:
 
   rfr-e2e:
     needs: changes
-    if: needs.changes.outputs.rfr_e2e == 'true'
+    if: needs.changes.outputs.rfr_auth == 'true' || needs.changes.outputs.rfr_api == 'true' || needs.changes.outputs.rfr_e2e == 'true' || needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+    services:
+      mysql:
+        image: mysql:8.4.7
+        env:
+          MYSQL_ROOT_PASSWORD: secret
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -psecret"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -85,7 +100,54 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: gradle
-      - run: ./gradlew :rfr-e2e:testClasses --no-daemon
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: rfr-gql-client/package-lock.json
+      - name: Install Chromium with system libraries
+        run: ./gradlew :rfr-e2e:installPlaywright -PplaywrightArgs="install --with-deps chromium" --no-daemon
+      - name: Install frontend dependencies
+        working-directory: rfr-gql-client
+        run: npm ci
+      - name: Start backends
+        run: |
+          ./gradlew runAll --no-daemon > "$RUNNER_TEMP/backend.log" 2>&1 &
+          echo "BACKEND_PID=$!" >> "$GITHUB_ENV"
+      - name: Start frontend dev server
+        working-directory: rfr-gql-client
+        run: |
+          npm run dev > "$RUNNER_TEMP/frontend.log" 2>&1 &
+          echo "FRONTEND_PID=$!" >> "$GITHUB_ENV"
+      - name: Wait for the stand (9001, 8081, 3001 over HTTP)
+        run: |
+          fail() { echo "::error::$1"; tail -n 80 "$RUNNER_TEMP/backend.log" "$RUNNER_TEMP/frontend.log"; exit 1; }
+          deadline=$((SECONDS + 300))
+          until curl -s -o /dev/null --max-time 2 http://localhost:9001/ && curl -s -o /dev/null --max-time 2 http://localhost:8081/graphql && curl -s -o /dev/null --max-time 2 http://localhost:3001/; do
+            grep -q -E '^> Task .* FAILED' "$RUNNER_TEMP/backend.log" && fail 'a Gradle task failed while starting the stand'
+            if ! kill -0 "$BACKEND_PID" 2>/dev/null || ! kill -0 "$FRONTEND_PID" 2>/dev/null; then fail 'runAll or vite exited before the stand came up'; fi
+            (( SECONDS < deadline )) || fail 'services still not answering after 300 s'
+            sleep 5
+          done
+      - name: Run e2e tests and build Allure report
+        run: ./gradlew e2eReport --no-daemon
+      - name: Upload Allure results and report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: allure
+          path: |
+            rfr-e2e/build/allure-results
+            rfr-e2e/build/reports/allure-report
+          if-no-files-found: ignore
+      - name: Upload stand logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: stand-logs
+          path: |
+            ${{ runner.temp }}/backend.log
+            ${{ runner.temp }}/frontend.log
 
   frontend:
     needs: changes
